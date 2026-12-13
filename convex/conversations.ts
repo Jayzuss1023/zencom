@@ -69,6 +69,8 @@ export const createForVisitor = mutation({
     const ws = await ctx.db.get(workspaceId);
     if (!ws) throw new ConvexError({ code: "UNKOWN_WORKSPACE" });
 
+    // Reuse an existing empty conversation (no-message) rather than creating a new row
+    // A blank draft is always the newest row. Most recent convo needs probing
     const newest = await ctx.db
       .query("conversations")
       .withIndex("by_workspace_visitor", (q) =>

@@ -2,6 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireOrgMember } from "./lib/auth";
 
+const MAX_BODY_LEN = 4000; // Server side bound on visitor free text
+
 // List a conversations messages. Solely used for Dashboard and Widget
 export const list = query({
   args: {
@@ -56,7 +58,6 @@ export const list = query({
   },
 });
 
-const MAX_BODY_LEN = 4000; // server-side bound on visitor free-text
 export const sendFromAgent = mutation({
   args: { conversationId: v.id("conversations"), body: v.string() },
   returns: v.null(),
@@ -89,5 +90,36 @@ export const sendFromAgent = mutation({
     // Update time of last msg sent for UI dashboard
     await ctx.db.patch(conversationId, { lastMessageAt: Date.now() });
     return null;
+  },
+});
+
+// Widget: A visitor send a message
+export const sendFromVisitor = mutation({
+  args: {
+    conversationId: v.id("conversations"),
+    visitorId: v.string(),
+    body: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { conversationId, visitorId, body }) => {
+    const convo = await ctx.db.get(conversationId);
+    if (!convo) throw new ConvexError({ code: "FORBIDDEN" });
+
+    if (convo.visitorId !== visitorId) {
+      throw new ConvexError({ code: "FORBIDDEN" });
+    }
+
+    const trimmed = body.slice(0, MAX_BODY_LEN);
+
+    if (trimmed.trim().length === 0) {
+      throw new ConvexError({ code: "EMPTY_BODY" });
+    }
+
+    const now = Date.now();
+    await ctx.db.insert("messages", {
+      conversationId,
+      author: "visitor",
+      body: trimmed,
+    });
   },
 });

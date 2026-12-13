@@ -1,28 +1,63 @@
+import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { useMutation, useQuery } from "convex/react";
 import { Send } from "lucide-react";
 import React, { useState } from "react";
 
 type Props = {
   conversationId: Id<"conversations"> | null;
+  onEnsureConversation?: () => Promise<Id<"conversations"> | null>;
+  visitorId: string | null;
 };
 
-export function ChatTab({ conversationId }: Props) {
+export function ChatTab({
+  conversationId,
+  onEnsureConversation,
+  visitorId,
+}: Props) {
   // for send message form
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const submit = async (e: React.SubmitEvent) => {
+  const send = useMutation(api.messages.sendFromVisitor);
+
+  // Load messages
+  const messages = useQuery(
+    api.messages.list,
+    conversationId && visitorId ? { conversationId, visitorId } : "skip",
+  );
+  console.log(messages);
+
+  // User Send Message submit function
+  async function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const body = text.trim();
     if (!body && sending) return;
     setText("");
-    setError(false);
+    setError(null);
     setSending(true);
     try {
       // Create conversation for new chats
+      const cid = conversationId ?? (await onEnsureConversation?.()) ?? null;
+      console.log("cid", cid);
+
+      if (!cid) {
+        setError("Couldn't start the conversation! Please try again later.");
+        setText(body);
+        return;
+      }
+
+      if (!visitorId) {
+        setError("Could not see your message. Please refresh and try again");
+        setText(body);
+        return;
+      }
+
+      send({ conversationId: cid, visitorId, body });
     } catch (err) {}
-  };
+  }
+
   return (
     <div className="flex h-full flex-col bg-[#fafafb]">
       <form
