@@ -19,9 +19,34 @@ export const publicRoster = query({
     }
 
     const presenceRows = await presence.listRoom(ctx, workspaceId, false, 20);
+
+    // Returns: User => Boolean
     const onlineByClerkId = new Map<string, boolean>(
       presenceRows.map((r) => [r.userId, r.online]),
     );
+    console.log(onlineByClerkId);
+
+    // Show active members and tag onine status from presence.
+    // Members never seen by presence are marked as offline
+    const members = await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+
+    const ordered = members
+      .filter((m) => m.status === "active")
+      .map((m) => ({
+        member: m,
+        online: onlineByClerkId.get(m.clerkUserId) ?? false,
+      }))
+      .sort((a, b) => {
+        // Sort showing the online members ahead "-1 : 1" then sort names A - Z using localeCompare
+        if (a.online !== b.online) return a.online ? -1 : 1;
+        return a.member.name.localeCompare(b.member.name);
+      })
+      .slice(0, 8);
+
+    console.log(ordered);
 
     return {
       ok: true,

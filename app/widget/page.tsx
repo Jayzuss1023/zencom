@@ -21,6 +21,16 @@ export default function WidgetPage() {
   const [visitorName, setVisitorName] = useState<string | null>(null);
   // CONVEX
   const createConversation = useMutation(api.conversations.createForVisitor);
+  const config = useQuery(
+    api.widget.getConfig,
+    appId ? { workspaceId: appId } : "skip",
+  );
+  const roster = useQuery(
+    api.presence.publicRoster,
+    appId ? { workspaceId: appId } : "skip",
+  );
+
+  console.log(config);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -62,13 +72,13 @@ export default function WidgetPage() {
       }
     }, [conversationId, visitorName, visitorId, createConversation, appId]);
 
-  const config = useQuery(
-    api.widget.getConfig,
-    appId ? { workspaceId: appId } : "skip",
-  );
   return (
     <div>
-      <WidgetHeader />
+      <WidgetHeader
+        title={config?.appearance.title ?? "Chat with us"}
+        logoUrl={config?.appearance.logoUrl ?? null}
+        roster={roster}
+      />
       <ChatTab
         conversationId={conversationId}
         onEnsureConversation={ensureConversation}
